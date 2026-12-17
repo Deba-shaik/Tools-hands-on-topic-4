@@ -1,0 +1,135 @@
+{
+  "name": "Topic 4 - WF-02 Append Notion Checklist",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3f257cff-fea4-44eb-afd6-dc1edcc32827"
+    },
+    {
+      "parameters": {
+        "jsCode": "const apiVersion = '2022-06-28';\n\nconst pageId = '439c882c-5248-81d5-8273-da52dd1bc783';\n\nconst normalizedId = pageId.trim().replace(/-/g, '');\n\nconst rich = content => [\n  { type: 'text', text: { content } }\n];\n\nconst requestBody = {\n  children: [\n    {\n      object: 'block',\n      type: 'heading_2',\n      heading_2: {\n        rich_text: rich('API Verification Checklist')\n      }\n    },\n    {\n      object: 'block',\n      type: 'to_do',\n      to_do: {\n        rich_text: rich('Validate signature header check on incoming callbacks'),\n        checked: false\n      }\n    },\n    {\n      object: 'block',\n      type: 'to_do',\n      to_do: {\n        rich_text: rich('Confirm webhook response returns under 3000ms'),\n        checked: false\n      }\n    }\n  ]\n};\n\nreturn [{\n  json: {\n    apiVersion,\n    pageId: normalizedId,\n    requestBody\n  }\n}];"
+      },
+      "name": "Prepare Checklist Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        0
+      ],
+      "id": "bc87e00d-f8fa-4895-af10-67c564b1fdd4",
+      "notesInFlow": true,
+      "notes": "Paste WF-01 pageId; match API version if changed."
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://api.notion.com/v1/blocks/' + $json.pageId + '/children' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "={{ $json.apiVersion }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "name": "Append Checklist Blocks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "b9ea9a6d-9f59-481f-9616-ef397ef21355",
+      "notesInFlow": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "XZ4C7QCybIAlQ9q8",
+          "name": "Header Auth account 10"
+        }
+      },
+      "notes": "Select your Notion Header Auth credential (Authorization: Bearer TOKEN)."
+    },
+    {
+      "parameters": {
+        "jsCode": "const response=$input.first().json;\nif(!Array.isArray(response.results)) throw new Error('Expected Notion append-block results array');\nconst blocks=response.results.map(b=>({id:b.id,type:b.type,text:(b[b.type]?.rich_text||[]).map(r=>r.plain_text??r.text?.content??'').join(''),checked:b[b.type]?.checked??null}));\nconst heading=blocks.some(b=>b.type==='heading_2'&&b.text==='API Verification Checklist');\nconst todo1=blocks.some(b=>b.type==='to_do'&&b.checked===false&&b.text==='Validate signature header check on incoming callbacks');\nconst todo2=blocks.some(b=>b.type==='to_do'&&b.checked===false&&b.text==='Confirm webhook response returns under 3000ms');\nif(!heading||!todo1||!todo2) throw new Error('The returned block list did not contain all expected checklist blocks.');\nreturn [{json:{passed:true,blockCount:blocks.length,uncheckedTodos:blocks.filter(b=>b.type==='to_do'&&b.checked===false).length,blocks,nextStep:'Open the Notion task and verify the heading and two unchecked items visually.'}}];\n"
+      },
+      "name": "Verify Appended Blocks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        0
+      ],
+      "id": "6103dc8d-749d-463a-8b59-b6325ac93e28"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Checklist Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Checklist Payload": {
+      "main": [
+        [
+          {
+            "node": "Append Checklist Blocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Checklist Blocks": {
+      "main": [
+        [
+          {
+            "node": "Verify Appended Blocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9b168842-d844-4075-9256-c603a8d5f8e4",
+  "meta": {
+    "instanceId": "a03c7678428ef19ededbf912f16f7d5798ec7b9ab4c17f2a2def6a9e791e7215"
+  },
+  "nodeGroups": [],
+  "id": "CE2uhKA1WlmrIUa9",
+  "tags": []
+}

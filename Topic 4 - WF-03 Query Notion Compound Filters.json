@@ -1,0 +1,135 @@
+{
+  "name": "Topic 4 - WF-03 Query Notion Compound Filters",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "cd20e2ad-28bf-415d-b54e-3753456e0347"
+    },
+    {
+      "parameters": {
+        "jsCode": "const apiVersion = '2022-06-28';\n\nconst targetId = '439c882c5248807a829df32c98cbdbb0';\n\nconst expectedPageId = '439c882c-5248-81d5-8273-da52dd1bc783';\n\nconst requestBody = {\n  filter: {\n    and: [\n      {\n        property: 'Priority',\n        select: { equals: 'High' }\n      },\n      {\n        property: 'Tags',\n        multi_select: { contains: 'API' }\n      }\n    ]\n  },\n  page_size: 100\n};\n\nreturn [{\n  json: {\n    apiVersion,\n    targetId,\n    expectedPageId,\n    queryUrl: `https://api.notion.com/v1/databases/${targetId}/query`,\n    requestBody\n  }\n}];"
+      },
+      "name": "Prepare Compound Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        0
+      ],
+      "id": "7f22730e-e7b6-4dc4-9706-e8cff9b95396",
+      "notesInFlow": true,
+      "notes": "Use same target ID as WF-01. Optionally paste created page ID for exact verification."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/databases/439c882c5248807a829df32c98cbdbb0/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "={{ $json.apiVersion }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "name": "Query Notion Database",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "6e093cac-aad4-41a6-a802-9ad4065ed14e",
+      "notesInFlow": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "XZ4C7QCybIAlQ9q8",
+          "name": "Header Auth account 10"
+        }
+      },
+      "notes": "Select your Notion Header Auth credential (Authorization: Bearer TOKEN)."
+    },
+    {
+      "parameters": {
+        "jsCode": "const response=$input.first().json;\nif(!Array.isArray(response.results)) throw new Error('Expected Notion query results array');\nconst expected=$('Prepare Compound Filter').first().json.expectedPageId.replace(/-/g,'').toLowerCase();\nconst rows=response.results.map(page=>{\n const p=page.properties||{};\n return {pageId:page.id,pageUrl:page.url,taskName:(p['Task Name']?.title||[]).map(r=>r.plain_text??r.text?.content??'').join(''),priority:p.Priority?.select?.name??null,tags:(p.Tags?.multi_select||[]).map(x=>x.name),dueDate:p['Due Date']?.date?.start??null};\n});\nconst allMatch=rows.every(r=>r.priority==='High'&&r.tags.includes('API'));\nif(!allMatch) throw new Error('Query returned a record that did not match both filters');\nconst expectedPageFound=expected?rows.some(r=>String(r.pageId).replace(/-/g,'').toLowerCase()===expected):null;\nconst expectedTaskFound=rows.some(r=>r.taskName==='Configure Webhook Router');\nconst hasMore=Boolean(response.has_more);\nconst passed=!hasMore&&rows.length>0&&allMatch&&(expected?expectedPageFound:expectedTaskFound);\nreturn [{json:{passed,criteria:'Priority = High AND Tags contains API',returnedCount:rows.length,allReturnedMatch:allMatch,expectedPageFound,expectedTaskFound,hasMore,nextCursor:response.next_cursor??null,rows,message:hasMore?'More records exist; this starter verifies only the first 100. Narrow the sandbox or implement pagination.':passed?'Compound filter verified.':rows.length===0?'No matching tasks. Execute WF-01 and check database access.':'Expected task not found; confirm WF-01 target and properties.'}}];\n"
+      },
+      "name": "Verify Filter Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        0
+      ],
+      "id": "2ece7f92-e011-4413-b046-918cf94177bd"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Compound Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Compound Filter": {
+      "main": [
+        [
+          {
+            "node": "Query Notion Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Notion Database": {
+      "main": [
+        [
+          {
+            "node": "Verify Filter Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ce20b193-0493-498e-b780-25a1b5670601",
+  "meta": {
+    "instanceId": "a03c7678428ef19ededbf912f16f7d5798ec7b9ab4c17f2a2def6a9e791e7215"
+  },
+  "nodeGroups": [],
+  "id": "scBPVQGpYZJQYSde",
+  "tags": []
+}

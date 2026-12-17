@@ -1,0 +1,137 @@
+{
+  "name": "Topic 4 - WF-01 Create Notion Database Page",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ac048690-54df-4192-9943-a2387f08707c"
+    },
+    {
+      "parameters": {
+        "jsCode": "const apiVersion = '2022-06-28';\n\nconst targetId = '439c882c5248807a829df32c98cbdbb0';\n\nconst requestBody = {\n  parent: {\n    database_id: targetId\n  },\n  properties: {\n    'Task Name': {\n      title: [\n        { text: { content: 'Configure Webhook Router' } }\n      ]\n    },\n    Priority: {\n      select: { name: 'High' }\n    },\n    Tags: {\n      multi_select: [\n        { name: 'API' },\n        { name: 'n8n' }\n      ]\n    },\n    'Due Date': {\n      date: { start: '2026-07-20T08:30:00Z' }\n    },\n    Notes: {\n      rich_text: [\n        {\n          text: {\n            content: 'This page was programmatically generated using the internal integration API token.'\n          }\n        }\n      ]\n    }\n  }\n};\n\nreturn [{ json: { apiVersion, targetId, requestBody } }];"
+      },
+      "name": "Prepare Page Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        0
+      ],
+      "id": "d9979fea-e181-4aa0-805c-ad1d9a36803f",
+      "notesInFlow": true,
+      "notes": "Replace targetId with Project Board database ID. The supplied assessment date is preserved."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "={{ $json.apiVersion }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "name": "Create Notion Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "05cbbda8-dbb0-46e0-bacd-01e76bb96695",
+      "notesInFlow": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "XZ4C7QCybIAlQ9q8",
+          "name": "Header Auth account 10"
+        }
+      },
+      "notes": "Select your Notion Header Auth credential (Authorization: Bearer TOKEN)."
+    },
+    {
+      "parameters": {
+        "jsCode": "const page = $input.first().json;\nif (page.object !== 'page' || !page.id) throw new Error('Expected Notion page response');\nconst p=page.properties || {};\nconst taskName=(p['Task Name']?.title || []).map(x=>x.plain_text ?? x.text?.content ?? '').join('');\nconst priority=p.Priority?.select?.name || null;\nconst tags=(p.Tags?.multi_select || []).map(x=>x.name);\nconst dueDate=p['Due Date']?.date?.start || null;\nconst notes=(p.Notes?.rich_text||[]).map(x=>x.plain_text??x.text?.content??'').join('');\nconst check=taskName==='Configure Webhook Router' && priority==='High' && tags.includes('API') && tags.includes('n8n') && dueDate && notes.includes('programmatically generated');\nif(!check) throw new Error('Page created but returned properties did not match the expected task; inspect Create Notion Page output.');\nreturn [{json:{passed:true,pageId:page.id,pageUrl:page.url,taskName,priority,tags,dueDate,notes,nextStep:'Copy pageId into WF-02 Prepare Checklist Payload'}}];\n"
+      },
+      "name": "Verify Created Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        0
+      ],
+      "id": "3833f999-e250-4f9c-ab1c-c046d2c27698",
+      "notesInFlow": true,
+      "notes": "Copy pageId for WF-02."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Page Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Page Payload": {
+      "main": [
+        [
+          {
+            "node": "Create Notion Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Notion Page": {
+      "main": [
+        [
+          {
+            "node": "Verify Created Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6877c7a3-f063-4ce2-9bfa-233fc3e52282",
+  "meta": {
+    "instanceId": "a03c7678428ef19ededbf912f16f7d5798ec7b9ab4c17f2a2def6a9e791e7215"
+  },
+  "nodeGroups": [],
+  "id": "ejWWyLyKrButv0e7",
+  "tags": []
+}
